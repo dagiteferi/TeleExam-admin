@@ -27,11 +27,11 @@ const RICH_TEXT = new Set(["community.message", "community.reward_message"]);
 
 const LABELS: Record<string, [string, string]> = {
   "access.free_paper_years": ["Free exam years", "Oldest years of papers every free student can open."],
-  "access.invite_bonus_years_per_invite": ["Years opened per invite", "Extra exam years each counted invite opens."],
+  "access.invites_per_bonus_year": ["Invites for one more year", "Counted invites needed to open the next exam year."],
   "access.invite_bonus_years_max": ["Most years from invites", "Invites can never open more years than this."],
   "access.newest_year_pro_only": ["Newest year is PRO only", "Invites never open the newest exam year."],
   "access.free_unit_percent": ["Free chapters (%)", "Share of each grade's chapters open to free students."],
-  "access.invite_bonus_unit_percent": ["Chapters opened per invite (%)", "Extra share of chapters per counted invite."],
+  "access.invite_bonus_units": ["Chapters opened per invite", "Extra chapters each counted invite opens, up to the max %."],
   "access.invite_unit_percent_max": ["Most chapters from invites (%)", "Invites can never open more than this share."],
   "access.last_unit_pro_only": ["Last chapter is PRO only", "Invites never open the last chapter of a grade."],
   "invites.min_answers_to_count": ["Answers before an invite counts", "0 = counts as soon as the friend picks a stream."],
