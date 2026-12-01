@@ -20,6 +20,8 @@ interface Payment {
   last_name: string | null;
   username: string | null;
   stream: string | null;
+  // "pro" / "full" = PRO upgrade, "repeated" = the Most Repeated add-on
+  plan?: string | null;
   amount: string;
   currency: string;
   reference: string | null;
@@ -79,6 +81,13 @@ function StreamBadge({ stream }: { stream: string | null }) {
   return <Badge variant={stream === "natural" ? "default" : "secondary"}>{STREAMS[stream] ?? stream}</Badge>;
 }
 
+const isAddon = (p: Payment) => p.plan === "repeated";
+
+function PlanBadge({ plan }: { plan?: string | null }) {
+  if (plan === "repeated") return <Badge variant="outline" className="border-orange-400 text-orange-600 whitespace-nowrap">🔥 Most Repeated add-on</Badge>;
+  return <Badge variant="default">PRO</Badge>;
+}
+
 function ReviewDialog({ payment, onClose, onDone }: { payment: Payment; onClose: () => void; onDone: () => void }) {
   const { data, loading } = useLoad(async () => (await g12Api.get<Payment>(`/payments/${payment.id}`)).data, [payment.id]);
   const history = useLoad(async () =>
@@ -88,7 +97,15 @@ function ReviewDialog({ payment, onClose, onDone }: { payment: Payment; onClose:
   const [reason, setReason] = useState("");
   const pending = payment.status === "pending";
 
+  const addon = isAddon(data ?? payment);
+
   const approve = async () => {
+    if (addon) {
+      // The server gives the add-on the student's current PRO end date; it answers 409 PRO_REQUIRED if PRO has ended
+      if (await run(() => g12Api.post(`/payments/${payment.id}/approve`, {}),
+        "Approved. Most Repeated is unlocked for as long as the student's PRO lasts.")) onDone();
+      return;
+    }
     const body = lifetime ? { lifetime: true } : { pro_until: new Date(`${until}T23:59:59`).toISOString() };
     const done = lifetime ? "Approved. The student now has lifetime PRO." : "Approved. The student is now PRO.";
     if (await run(() => g12Api.post(`/payments/${payment.id}/approve`, body), done)) onDone();
@@ -107,6 +124,7 @@ function ReviewDialog({ payment, onClose, onDone }: { payment: Payment; onClose:
               <span className="text-muted-foreground">Student</span><span className="font-medium">{student(data)}</span>
               <span className="text-muted-foreground">Telegram</span><span>{handle(data)}</span>
               <span className="text-muted-foreground">Stream</span><span><StreamBadge stream={data.stream} /></span>
+              <span className="text-muted-foreground">For</span><span><PlanBadge plan={data.plan} /></span>
               <span className="text-muted-foreground">Amount</span><span>{data.amount} {data.currency}</span>
               <span className="text-muted-foreground">Bank</span><span>{data.bank_name ?? "—"}</span>
               {data.reference && <><span className="text-muted-foreground">Reference</span><span className="font-mono">{data.reference}</span></>}
@@ -121,6 +139,14 @@ function ReviewDialog({ payment, onClose, onDone }: { payment: Payment; onClose:
             ) : <p className="text-muted-foreground">Receipt picture is not available.</p>}
             {pending && (
               <div className="space-y-3 border-t pt-3">
+                {addon ? (
+                  <div className="space-y-1">
+                    <Label>Add-on length</Label>
+                    <p className="text-xs text-muted-foreground">
+                      Lasts as long as the student's PRO. The student must still be PRO to approve this.
+                    </p>
+                  </div>
+                ) : (
                 <div className="space-y-2">
                   <Label>PRO length</Label>
                   <div className="flex gap-2">
@@ -130,6 +156,7 @@ function ReviewDialog({ payment, onClose, onDone }: { payment: Payment; onClose:
                   {lifetime ? <p className="text-xs text-muted-foreground">PRO never ends for this student.</p>
                     : <Input type="date" value={until} onChange={(e) => setUntil(e.target.value)} />}
                 </div>
+                )}
                 <div className="space-y-2">
                   <Label>Reason (needed to reject; the student sees it)</Label>
                   <div className="flex flex-wrap gap-2">
@@ -178,7 +205,7 @@ function ReviewDialog({ payment, onClose, onDone }: { payment: Payment; onClose:
         {pending && (
           <DialogFooter className="gap-2">
             <Button variant="destructive" disabled={reason.trim().length < 3} onClick={reject}><X className="h-4 w-4 mr-1" />Reject</Button>
-            <Button disabled={!lifetime && !until} onClick={approve}><Check className="h-4 w-4 mr-1" />Approve</Button>
+            <Button disabled={!addon && !lifetime && !until} onClick={approve}><Check className="h-4 w-4 mr-1" />Approve</Button>
           </DialogFooter>
         )}
       </DialogContent>
@@ -311,7 +338,7 @@ export default function G12PaymentsPage() {
 
   return (
     <>
-      <PageHeader title="Payments" description="Check receipts, approve PRO, and manage the bank accounts students pay to." />
+      <PageHeader title="Payments" description="Check receipts, approve PRO and the 🔥 Most Repeated add-on, and manage the bank accounts students pay to." />
       <Tabs value={status} onValueChange={setStatus}>
         <TabsList><TabsTrigger value="pending">Pending</TabsTrigger><TabsTrigger value="approved">Approved</TabsTrigger>
           <TabsTrigger value="rejected">Rejected</TabsTrigger><TabsTrigger value="cancelled">Cancelled</TabsTrigger></TabsList>
@@ -320,7 +347,7 @@ export default function G12PaymentsPage() {
         <CardContent className="p-0">
           {loading ? <Loading /> : !data?.length ? <Empty text={`No ${status} payments.`} /> : (
             <Table>
-              <TableHeader><TableRow><TableHead>Student</TableHead><TableHead>Stream</TableHead><TableHead>Amount</TableHead>
+              <TableHeader><TableRow><TableHead>Student</TableHead><TableHead>Stream</TableHead><TableHead>For</TableHead><TableHead>Amount</TableHead>
                 <TableHead>Bank</TableHead><TableHead>Sent</TableHead><TableHead>Status</TableHead><TableHead /></TableRow></TableHeader>
               <TableBody>
                 {data.map((p) => (
@@ -332,6 +359,7 @@ export default function G12PaymentsPage() {
                       )}
                     </TableCell>
                     <TableCell><StreamBadge stream={p.stream} /></TableCell>
+                    <TableCell><PlanBadge plan={p.plan} /></TableCell>
                     <TableCell>{p.amount} {p.currency}</TableCell>
                     <TableCell>{p.bank_name ?? "—"}</TableCell>
                     <TableCell>{when(p.created_at)}</TableCell>
