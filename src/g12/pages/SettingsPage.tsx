@@ -20,7 +20,14 @@ interface Setting {
 
 const GROUPS: Record<string, string> = {
   access: "Access", payment: "Price & payment", study: "Study", ai: "AI Tutor", protection: "Protection",
-  messages: "Messages", community: "Telegram & TikTok",
+  messages: "Messages", community: "Telegram & TikTok", repeated: "🔥 Most Repeated",
+};
+
+// Allowed ranges, checked here before saving (the server checks them too)
+const RANGES: Record<string, { min: number; max: number; integer?: boolean }> = {
+  "repeated.free_per_chapter": { min: 0, max: 50, integer: true },
+  "repeated.pro_per_chapter": { min: 0, max: 200, integer: true },
+  "repeated.price": { min: 0, max: 100000 },
 };
 
 const RICH_TEXT = new Set(["community.message", "community.reward_message"]);
@@ -82,6 +89,10 @@ const LABELS: Record<string, [string, string]> = {
   "community.tiktok_url": ["TikTok link", "Shown as a 'Follow us on TikTok' button. Following can't be checked, so it is never required. Leave empty to hide it."],
   "community.message": ["Follow message", "Shown after the student chooses a stream, with the Join and Follow buttons."],
   "community.reward_message": ["Reward message", "Shown once the student has joined the channel."],
+  "repeated.enabled": ["Show Most Repeated in the bot", "Off: the 🔥 Most Repeated menu is hidden for every student."],
+  "repeated.free_per_chapter": ["Ideas per chapter for FREE students", "How many of the most repeated ideas a free student sees in each chapter (0 to 50)."],
+  "repeated.pro_per_chapter": ["Ideas per chapter for PRO students", "How many ideas a PRO student sees in each chapter without the add-on (0 to 200)."],
+  "repeated.price": ["Add-on price (ETB)", "Price of the Most Repeated add-on that unlocks every idea. Only PRO students can buy it, and it lasts as long as their PRO."],
   "community.reward_pro_days": ["Reward: free PRO days", "Days of PRO given once for joining (0 = no PRO, only the reward message). Students who are already PRO get only the message."],
 };
 
@@ -98,6 +109,12 @@ function parse(setting: Setting, text: string): unknown {
   if (typeof sample === "number") {
     const number = Number(text);
     if (Number.isNaN(number)) throw new Error(`${setting.key} must be a number.`);
+    const range = RANGES[setting.key];
+    if (range) {
+      const label = LABELS[setting.key]?.[0] ?? setting.key;
+      if (range.integer && !Number.isInteger(number)) throw new Error(`${label} must be a whole number.`);
+      if (number < range.min || number > range.max) throw new Error(`${label} must be between ${range.min} and ${range.max}.`);
+    }
     return number;
   }
   if (isJson(sample)) {
@@ -156,6 +173,11 @@ export default function G12SettingsPage() {
     }
     if (setting.group === "messages") {
       return <Textarea rows={3} value={text} onChange={(e) => set(e.target.value)} className="max-w-xl" />;
+    }
+    const range = RANGES[setting.key];
+    if (range) {
+      return <Input type="number" min={range.min} max={range.max} step={range.integer ? 1 : "any"} value={text}
+                    onChange={(e) => set(e.target.value)} className="max-w-xs" />;
     }
     return <Input value={text} onChange={(e) => set(e.target.value)} className="max-w-xs"
                   inputMode={typeof sample === "number" ? "decimal" : undefined} />;
