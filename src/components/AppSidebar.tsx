@@ -10,6 +10,7 @@ import {
   Settings,
   Link2,
   GraduationCap,
+  Activity,
 } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { useLocation } from "react-router-dom";
@@ -45,6 +46,7 @@ const navItems: NavItem[] = [
   { title: "Exams", url: "/exams", icon: BookOpen, permission: "manage_content" },
   { title: "Admins", url: "/admins", icon: ShieldCheck, superAdminOnly: true },
   { title: "Promo Links", url: "/promo-referrals", icon: Link2, superAdminOnly: true },
+  { title: "System Health", url: "/system", icon: Activity, superAdminOnly: true },
   { title: "Settings", url: "/settings", icon: Settings, superAdminOnly: true },
 ];
 

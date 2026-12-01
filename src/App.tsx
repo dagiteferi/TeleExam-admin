@@ -14,6 +14,7 @@ import PaymentsPage from "@/pages/PaymentsPage";
 import AnnouncementsPage from "@/pages/AnnouncementsPage";
 import SettingsPage from "@/pages/SettingsPage";
 import PromoReferralsPage from "@/pages/PromoReferralsPage";
+import SystemHealthPage from "@/pages/SystemHealthPage";
 import NotFound from "@/pages/NotFound";
 import { g12Routes } from "@/g12/routes";
 
@@ -34,6 +35,7 @@ const App = () => (
             <Route path="/admins" element={<ProtectedRoute superAdminOnly><AdminsPage /></ProtectedRoute>} />
             <Route path="/settings" element={<ProtectedRoute superAdminOnly><SettingsPage /></ProtectedRoute>} />
             <Route path="/promo-referrals" element={<ProtectedRoute superAdminOnly><PromoReferralsPage /></ProtectedRoute>} />
+            <Route path="/system" element={<ProtectedRoute superAdminOnly><SystemHealthPage /></ProtectedRoute>} />
           </Route>
           {g12Routes}
           <Route path="*" element={<NotFound />} />
