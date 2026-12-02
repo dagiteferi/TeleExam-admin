@@ -116,10 +116,11 @@ function ReviewDialog({ payment, onClose, onDone }: { payment: Payment; onClose:
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-lg">
+      {/* Header and buttons stay put; only the middle scrolls, so Approve/Reject are always on screen */}
+      <DialogContent className="max-w-lg max-h-[90vh] flex flex-col">
         <DialogHeader><DialogTitle>Payment from {student(payment)}</DialogTitle></DialogHeader>
         {loading || !data ? <Loading /> : (
-          <div className="space-y-3 text-sm">
+          <div className="space-y-3 text-sm flex-1 min-h-0 overflow-y-auto -mx-6 px-6">
             <div className="grid grid-cols-2 gap-2">
               <span className="text-muted-foreground">Student</span><span className="font-medium">{student(data)}</span>
               <span className="text-muted-foreground">Telegram</span><span>{handle(data)}</span>
@@ -133,7 +134,7 @@ function ReviewDialog({ payment, onClose, onDone }: { payment: Payment; onClose:
             </div>
             {data.receipt_url ? (
               <a href={data.receipt_url} target="_blank" rel="noreferrer" className="block">
-                <img src={data.receipt_url} alt="Receipt" className="max-h-80 w-full object-contain rounded border" />
+                <img src={data.receipt_url} alt="Receipt" className="max-h-64 w-full object-contain rounded border" />
                 <span className="text-xs text-primary inline-flex items-center gap-1 mt-1">Open full size <ExternalLink className="h-3 w-3" /></span>
               </a>
             ) : <p className="text-muted-foreground">Receipt picture is not available.</p>}
@@ -203,7 +204,7 @@ function ReviewDialog({ payment, onClose, onDone }: { payment: Payment; onClose:
           </div>
         )}
         {pending && (
-          <DialogFooter className="gap-2">
+          <DialogFooter className="gap-2 border-t pt-3 shrink-0">
             <Button variant="destructive" disabled={reason.trim().length < 3} onClick={reject}><X className="h-4 w-4 mr-1" />Reject</Button>
             <Button disabled={!addon && !lifetime && !until} onClick={approve}><Check className="h-4 w-4 mr-1" />Approve</Button>
           </DialogFooter>
