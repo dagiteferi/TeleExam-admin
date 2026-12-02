@@ -95,6 +95,7 @@ function ReviewDialog({ payment, onClose, onDone }: { payment: Payment; onClose:
   const [until, setUntil] = useState("");
   const [lifetime, setLifetime] = useState(true);
   const [reason, setReason] = useState("");
+  const [zoom, setZoom] = useState(false);
   const pending = payment.status === "pending";
 
   const addon = isAddon(data ?? payment);
@@ -133,10 +134,24 @@ function ReviewDialog({ payment, onClose, onDone }: { payment: Payment; onClose:
               <span className="text-muted-foreground">Status</span><span><StatusBadge value={data.status} /></span>
             </div>
             {data.receipt_url ? (
-              <a href={data.receipt_url} target="_blank" rel="noreferrer" className="block">
-                <img src={data.receipt_url} alt="Receipt" className="max-h-64 w-full object-contain rounded border" />
-                <span className="text-xs text-primary inline-flex items-center gap-1 mt-1">Open full size <ExternalLink className="h-3 w-3" /></span>
-              </a>
+              <div>
+                <button type="button" className="block w-full cursor-zoom-in" onClick={() => setZoom(true)}>
+                  <img src={data.receipt_url} alt="Receipt" className="max-h-64 w-full object-contain rounded border" />
+                </button>
+                <div className="flex justify-between text-xs mt-1">
+                  <button type="button" className="text-primary" onClick={() => setZoom(true)}>Tap to see full size</button>
+                  <a href={data.receipt_url} target="_blank" rel="noreferrer" className="text-muted-foreground inline-flex items-center gap-1">
+                    New tab <ExternalLink className="h-3 w-3" /></a>
+                </div>
+                {/* A dialog inside the review dialog: a click anywhere (empty space or the picture) closes only this one */}
+                <Dialog open={zoom} onOpenChange={setZoom}>
+                  <DialogContent className="max-w-[95vw] w-auto p-2 bg-transparent border-0 shadow-none cursor-zoom-out"
+                    onClick={() => setZoom(false)}>
+                    <DialogTitle className="sr-only">Receipt full size</DialogTitle>
+                    <img src={data.receipt_url} alt="Receipt full size" className="max-h-[90vh] max-w-[90vw] object-contain rounded" />
+                  </DialogContent>
+                </Dialog>
+              </div>
             ) : <p className="text-muted-foreground">Receipt picture is not available.</p>}
             {pending && (
               <div className="space-y-3 border-t pt-3">
