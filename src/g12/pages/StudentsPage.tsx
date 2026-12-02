@@ -37,6 +37,25 @@ interface StudentDetail extends Student {
   payments: { id: string; plan?: string; status: string; amount: string; created_at: string }[];
   subscriptions: { plan: string; starts_at: string; ends_at: string | null; revoked_at: string | null }[];
   bans: { reason: string; banned_until: string | null; created_at: string; lifted_at: string | null }[];
+  flags?: Flag[];
+}
+
+interface Flag {
+  kind: string;
+  details: Record<string, number | string>;
+  created_at: string;
+}
+
+// Why the abuse protection flagged the student, in plain words
+function flagReason(f: Flag): string {
+  const d = f.details ?? {};
+  if (f.kind === "fast_answers") {
+    const secs = typeof d.last_ms === "number" ? ` (last one in ${(d.last_ms / 1000).toFixed(1)} s)` : "";
+    return `Answered ${d.streak ?? "several"} questions in a row very fast${secs}. Can mean guessing or a script.`;
+  }
+  if (f.kind === "volume") return `Opened ${d.per_hour ?? "too many"} questions in one hour.`;
+  if (f.kind === "invite_burst") return `Invited ${d.invites_10_min ?? "many"} friends within 10 minutes. Invite rewards are paused.`;
+  return f.kind;
 }
 
 type ActionKey = "pro" | "full" | "revoke" | "repeated" | "unrepeated" | "ban" | "unban" | "stream" | "reset";
@@ -162,6 +181,9 @@ function StudentDialog({ id, onClose, onChanged }: { id: string; onClose: () => 
     reload();
     onChanged();
   };
+  const unflag = async () => {
+    if (await run(() => g12Api.post(`/users/${id}/unflag`), "Flag removed. Invites count again.")) changed();
+  };
   const record = async (allowed: boolean) => {
     if (await run(() => g12Api.post(`/users/${id}/screen-recording`, { allowed }),
       allowed ? "Screen recording allowed. The student was told." : "Screen recording turned off. The student was told.")) changed();
@@ -189,6 +211,26 @@ function StudentDialog({ id, onClose, onChanged }: { id: string; onClose: () => 
               <span className="text-muted-foreground">Joined</span><span>{when(data.created_at)}</span>
               <span className="text-muted-foreground">Last seen</span><span>{when(data.last_seen_at)}</span>
             </div>
+            {data.is_flagged && (
+              <div className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 space-y-2">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="font-medium">⚠️ Flagged by the automatic protection</p>
+                    <p className="text-xs text-muted-foreground">
+                      A warning only: the student can still study. Their invites do not count while flagged.
+                    </p>
+                  </div>
+                  {manage && <Button size="sm" variant="outline" className="shrink-0" onClick={unflag}>Remove flag</Button>}
+                </div>
+                {data.flags?.length ? (
+                  <ul className="space-y-1">
+                    {data.flags.map((f, i) => (
+                      <li key={i} className="text-xs"><span className="text-muted-foreground">{when(f.created_at)}</span> · {flagReason(f)}</li>
+                    ))}
+                  </ul>
+                ) : <p className="text-xs text-muted-foreground">No reason was recorded.</p>}
+              </div>
+            )}
             {manage && (
               <div className="space-y-3 border-t pt-4">
                 <p className="font-medium">Actions</p>
