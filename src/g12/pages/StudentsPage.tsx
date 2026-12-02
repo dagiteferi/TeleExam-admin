@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { X } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -95,6 +96,9 @@ const ACTIONS: Record<ActionKey, ActionDef> = {
 
 const name = (s: Student) => [s.first_name, s.last_name].filter(Boolean).join(" ") || "—";
 const ALL = "all";
+
+// Shown next to the plan when every Most Repeated idea is open
+const RepeatedBadge = () => <Badge className="bg-amber-500 hover:bg-amber-500 text-white">🔁 All ideas</Badge>;
 
 function ActionDialog({ action, student, onClose, onDone }: {
   action: ActionKey; student: StudentDetail; onClose: () => void; onDone: () => void;
@@ -198,7 +202,8 @@ function StudentDialog({ id, onClose, onChanged }: { id: string; onClose: () => 
             <div className="grid grid-cols-2 gap-2">
               <span className="text-muted-foreground">Telegram</span><span>{data.telegram_id}{data.username ? ` · @${data.username}` : ""}</span>
               <span className="text-muted-foreground">Stream</span><span className="capitalize">{data.stream ?? "not chosen"}</span>
-              <span className="text-muted-foreground">Plan</span><span><StatusBadge value={data.plan} /></span>
+              <span className="text-muted-foreground">Plan</span>
+              <span className="space-x-1"><StatusBadge value={data.plan} />{data.repeated && <RepeatedBadge />}</span>
               <span className="text-muted-foreground">Most Repeated</span>
               <span>{data.repeated ? <span className="text-green-600 font-medium">🔁 All ideas unlocked</span>
                 : <span className="text-muted-foreground">{data.plan === "free" ? "Free limit" : "PRO limit"} (not unlocked)</span>}</span>
@@ -282,6 +287,7 @@ export default function G12StudentsPage() {
   const [search, setSearch] = useState("");
   const [plan, setPlan] = useState(params.get("plan") ?? ALL);
   const [stream, setStream] = useState(ALL);
+  const [repeated, setRepeated] = useState(ALL);
   const [open, setOpen] = useState<string | null>(null);
 
   useEffect(() => {
@@ -290,15 +296,17 @@ export default function G12StudentsPage() {
   }, [query]);
 
   const { data, loading, reload } = useLoad(async () => (await g12Api.get<{ items: Student[] }>("/users", {
-    params: { q: search || undefined, plan: plan === ALL ? undefined : plan, stream: stream === ALL ? undefined : stream, limit: 100 },
-  })).data.items, [search, plan, stream]);
+    params: { q: search || undefined, plan: plan === ALL ? undefined : plan, stream: stream === ALL ? undefined : stream,
+      repeated: repeated === ALL ? undefined : repeated, limit: 100 },
+  })).data.items, [search, plan, stream, repeated]);
 
-  const filtered = query !== "" || plan !== ALL || stream !== ALL;
+  const filtered = query !== "" || plan !== ALL || stream !== ALL || repeated !== ALL;
   const clear = () => {
     setQuery("");
     setSearch("");
     setPlan(ALL);
     setStream(ALL);
+    setRepeated(ALL);
   };
 
   return (
@@ -316,6 +324,12 @@ export default function G12StudentsPage() {
           <SelectContent><SelectItem value={ALL}>All streams</SelectItem><SelectItem value="natural">Natural</SelectItem>
             <SelectItem value="social">Social</SelectItem></SelectContent>
         </Select>
+        <Select value={repeated} onValueChange={setRepeated}>
+          <SelectTrigger className="w-48"><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value={ALL}>All Most Repeated</SelectItem>
+            <SelectItem value="true">🔁 All ideas unlocked</SelectItem>
+            <SelectItem value="false">Not unlocked</SelectItem></SelectContent>
+        </Select>
         {filtered && <Button variant="ghost" onClick={clear}><X className="h-4 w-4 mr-1" />Clear filters</Button>}
       </div>
       <Card>
@@ -330,7 +344,7 @@ export default function G12StudentsPage() {
                     <TableCell className="font-medium">{name(s)}</TableCell>
                     <TableCell>{s.username ? `@${s.username}` : s.telegram_id}</TableCell>
                     <TableCell className="capitalize">{s.stream ?? "—"}</TableCell>
-                    <TableCell><StatusBadge value={s.plan} /></TableCell>
+                    <TableCell className="space-x-1 whitespace-nowrap"><StatusBadge value={s.plan} />{s.repeated && <RepeatedBadge />}</TableCell>
                     <TableCell className="space-x-1">{s.banned ? <StatusBadge value="banned" /> : <StatusBadge value="active" />}
                       {s.is_flagged && <StatusBadge value="flagged" />}</TableCell>
                     <TableCell>{when(s.last_seen_at)}</TableCell>
