@@ -21,6 +21,8 @@ interface Student {
   last_name: string | null;
   stream: string | null;
   plan: string;
+  // Every Most Repeated idea is open (paid add-on or given by an admin); works only while PRO
+  repeated?: boolean;
   banned: boolean;
   is_flagged: boolean;
   can_record: boolean;
@@ -32,12 +34,12 @@ interface StudentDetail extends Student {
   invite_code: string;
   invites: { counted: number; pending: number };
   sessions: { total: number; exams: number; answered: number; avg_score: string | null };
-  payments: { id: string; status: string; amount: string; created_at: string }[];
+  payments: { id: string; plan?: string; status: string; amount: string; created_at: string }[];
   subscriptions: { plan: string; starts_at: string; ends_at: string | null; revoked_at: string | null }[];
   bans: { reason: string; banned_until: string | null; created_at: string; lifted_at: string | null }[];
 }
 
-type ActionKey = "pro" | "full" | "revoke" | "ban" | "unban" | "stream" | "reset";
+type ActionKey = "pro" | "full" | "revoke" | "repeated" | "unrepeated" | "ban" | "unban" | "stream" | "reset";
 
 interface ActionDef {
   title: string;
@@ -56,6 +58,11 @@ const ACTIONS: Record<ActionKey, ActionDef> = {
     success: "Full access given.", reasons: ["Marketing team member", "Teacher or content reviewer", "Test account"] },
   revoke: { title: "Remove PRO", button: "Remove PRO", path: "revoke-pro", danger: true, success: "PRO removed.",
     reasons: ["Payment was refunded", "Trial period ended", "Given by mistake"] },
+  repeated: { title: "Unlock all Most Repeated", button: "Unlock all ideas", path: "grant-repeated",
+    success: "Every Most Repeated idea is now open.",
+    reasons: ["Paid in person or by phone", "Prize or competition winner", "Compensation for a problem", "Test account"] },
+  unrepeated: { title: "Remove Most Repeated unlock", button: "Remove unlock", path: "revoke-repeated", danger: true,
+    success: "Most Repeated unlock removed.", reasons: ["Payment was refunded", "Given by mistake"] },
   ban: { title: "Ban student", button: "Ban", path: "ban", danger: true, withDate: "Ban until (optional, empty = until further notice)",
     success: "Student banned.", reasons: ["Sharing or selling exam questions", "Using many accounts", "Abusive behaviour", "Fake payment receipt"] },
   unban: { title: "Unban student", button: "Unban", path: "unban", success: "Student unbanned.",
@@ -170,6 +177,9 @@ function StudentDialog({ id, onClose, onChanged }: { id: string; onClose: () => 
               <span className="text-muted-foreground">Telegram</span><span>{data.telegram_id}{data.username ? ` · @${data.username}` : ""}</span>
               <span className="text-muted-foreground">Stream</span><span className="capitalize">{data.stream ?? "not chosen"}</span>
               <span className="text-muted-foreground">Plan</span><span><StatusBadge value={data.plan} /></span>
+              <span className="text-muted-foreground">Most Repeated</span>
+              <span>{data.repeated ? <span className="text-green-600 font-medium">🔁 All ideas unlocked</span>
+                : <span className="text-muted-foreground">{data.plan === "free" ? "Free limit" : "PRO limit"} (not unlocked)</span>}</span>
               <span className="text-muted-foreground">Status</span>
               <span className="space-x-1">{data.banned ? <StatusBadge value="banned" /> : <StatusBadge value="active" />}
                 {data.is_flagged && <StatusBadge value="flagged" />}</span>
@@ -186,6 +196,10 @@ function StudentDialog({ id, onClose, onChanged }: { id: string; onClose: () => 
                   <Button size="sm" onClick={() => setAction("pro")}>Give PRO</Button>
                   <Button size="sm" variant="outline" onClick={() => setAction("full")}>Give full access</Button>
                   {data.plan !== "free" && <Button size="sm" variant="outline" onClick={() => setAction("revoke")}>Remove PRO</Button>}
+                  {data.plan !== "free" && !data.repeated
+                    && <Button size="sm" variant="outline" onClick={() => setAction("repeated")}>🔁 Unlock all Most Repeated</Button>}
+                  {data.repeated
+                    && <Button size="sm" variant="outline" onClick={() => setAction("unrepeated")}>Remove Most Repeated unlock</Button>}
                   <Button size="sm" variant="outline" onClick={() => setAction("stream")}>Change stream</Button>
                   {data.banned
                     ? <Button size="sm" variant="outline" onClick={() => setAction("unban")}>Unban</Button>
@@ -202,11 +216,11 @@ function StudentDialog({ id, onClose, onChanged }: { id: string; onClose: () => 
             )}
             {data.payments.length > 0 && (
               <div className="border-t pt-4"><p className="font-medium mb-2">Payments</p>
-                {data.payments.map((p) => <p key={p.id}>{when(p.created_at)} · {p.amount} ETB · <StatusBadge value={p.status} /></p>)}</div>
+                {data.payments.map((p) => <p key={p.id}>{when(p.created_at)} · {p.plan === "repeated" ? "🔁 Most Repeated" : "💎 PRO"} · {p.amount} ETB · <StatusBadge value={p.status} /></p>)}</div>
             )}
             {data.subscriptions.length > 0 && (
               <div className="border-t pt-4"><p className="font-medium mb-2">Plans</p>
-                {data.subscriptions.map((s, i) => <p key={i} className="capitalize">{s.plan} · {when(s.starts_at)} → {s.ends_at ? when(s.ends_at) : "no end date"}{s.revoked_at ? " · removed" : ""}</p>)}</div>
+                {data.subscriptions.map((s, i) => <p key={i} className="capitalize">{s.plan === "repeated" ? "🔁 Most Repeated unlock" : s.plan} · {when(s.starts_at)} → {s.ends_at ? when(s.ends_at) : "no end date"}{s.revoked_at ? " · removed" : ""}</p>)}</div>
             )}
             {data.bans.length > 0 && (
               <div className="border-t pt-4"><p className="font-medium mb-2">Bans</p>

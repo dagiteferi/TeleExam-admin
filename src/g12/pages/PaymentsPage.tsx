@@ -84,7 +84,7 @@ function StreamBadge({ stream }: { stream: string | null }) {
 const isAddon = (p: Payment) => p.plan === "repeated";
 
 function PlanBadge({ plan }: { plan?: string | null }) {
-  if (plan === "repeated") return <Badge variant="outline" className="border-orange-400 text-orange-600 whitespace-nowrap">🔥 Most Repeated add-on</Badge>;
+  if (plan === "repeated") return <Badge variant="outline" className="border-orange-400 text-orange-600 whitespace-nowrap">🔁 Most Repeated add-on</Badge>;
   return <Badge variant="default">PRO</Badge>;
 }
 
@@ -338,7 +338,7 @@ export default function G12PaymentsPage() {
 
   return (
     <>
-      <PageHeader title="Payments" description="Check receipts, approve PRO and the 🔥 Most Repeated add-on, and manage the bank accounts students pay to." />
+      <PageHeader title="Payments" description="Check receipts, approve PRO and the 🔁 Most Repeated add-on, and manage the bank accounts students pay to." />
       <Tabs value={status} onValueChange={setStatus}>
         <TabsList><TabsTrigger value="pending">Pending</TabsTrigger><TabsTrigger value="approved">Approved</TabsTrigger>
           <TabsTrigger value="rejected">Rejected</TabsTrigger><TabsTrigger value="cancelled">Cancelled</TabsTrigger></TabsList>
