@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { errorMessage, g12Api } from "../api";
 import { Loading, PageHeader, useLoad } from "../components/kit";
 import MessageEditor from "../components/MessageEditor";
+import StreamSubjectsPicker, { type StreamSubjects } from "../components/StreamSubjectsPicker";
 
 interface Setting {
   key: string;
@@ -20,7 +21,7 @@ interface Setting {
 
 const GROUPS: Record<string, string> = {
   access: "Access", payment: "Price & payment", study: "Study", ai: "AI Tutor", protection: "Protection",
-  messages: "Messages", community: "Telegram & TikTok", repeated: "🔥 Most Repeated",
+  messages: "Messages", community: "Telegram & TikTok", repeated: "🔁 Most Repeated",
 };
 
 // Allowed ranges, checked here before saving (the server checks them too)
@@ -31,6 +32,8 @@ const RANGES: Record<string, { min: number; max: number; integer?: boolean }> = 
 };
 
 const RICH_TEXT = new Set(["community.message", "community.reward_message"]);
+// Settings edited with subject buttons per stream instead of JSON text
+const SUBJECT_PICKERS = new Set(["repeated.free_subjects", "repeated.pro_subjects"]);
 
 const LABELS: Record<string, [string, string]> = {
   "access.free_paper_years": ["Free exam years", "Oldest years of papers every free student can open."],
@@ -89,7 +92,9 @@ const LABELS: Record<string, [string, string]> = {
   "community.tiktok_url": ["TikTok link", "Shown as a 'Follow us on TikTok' button. Following can't be checked, so it is never required. Leave empty to hide it."],
   "community.message": ["Follow message", "Shown after the student chooses a stream, with the Join and Follow buttons."],
   "community.reward_message": ["Reward message", "Shown once the student has joined the channel."],
-  "repeated.enabled": ["Show Most Repeated in the bot", "Off: the 🔥 Most Repeated menu is hidden for every student."],
+  "repeated.enabled": ["Show Most Repeated in the bot", "Off: the 🔁 Most Repeated menu is hidden for every student."],
+  "repeated.free_subjects": ["Subjects open for FREE students", "In Most Repeated, free students can open only these subjects. Other subjects show 🔒 and invite them to upgrade."],
+  "repeated.pro_subjects": ["Subjects open for PRO students", "Subjects a PRO student can open without the add-on. The add-on (paid unlock) always opens every subject."],
   "repeated.free_per_chapter": ["Ideas per chapter for FREE students", "How many of the most repeated ideas a free student sees in each chapter (0 to 50)."],
   "repeated.pro_per_chapter": ["Ideas per chapter for PRO students", "How many ideas a PRO student sees in each chapter without the add-on (0 to 200)."],
   "repeated.price": ["Add-on price (ETB)", "Price of the Most Repeated add-on that unlocks every idea. Only PRO students can buy it, and it lasts as long as their PRO."],
@@ -149,7 +154,7 @@ export default function G12SettingsPage() {
       for (const setting of data.settings) {
         if (!(setting.key in edits)) continue;
         const raw = edits[setting.key];
-        changes[setting.key] = typeof raw === "boolean" ? raw : parse(setting, String(raw));
+        changes[setting.key] = typeof raw === "boolean" || isJson(raw) ? raw : parse(setting, String(raw));
       }
       await g12Api.patch("/settings", { version: data.version, changes });
       toast.success(`Saved ${Object.keys(changes).length} setting(s). The bot uses them within a minute.`);
@@ -167,6 +172,7 @@ export default function G12SettingsPage() {
     const set = (value: unknown) => setEdits((all) => ({ ...all, [setting.key]: value }));
     const sample = setting.default ?? setting.value;
     if (typeof sample === "boolean") return <Switch checked={Boolean(current)} onCheckedChange={set} />;
+    if (SUBJECT_PICKERS.has(setting.key)) return <StreamSubjectsPicker value={current as StreamSubjects} onChange={set} />;
     const text = typeof current === "string" && setting.key in edits ? current : toText(current);
     if (RICH_TEXT.has(setting.key)) {
       return <div className="w-full min-w-0 max-w-2xl"><MessageEditor value={text} onChange={set} maxLength={1000} rows={4} /></div>;
