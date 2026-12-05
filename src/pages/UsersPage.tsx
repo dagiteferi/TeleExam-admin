@@ -24,6 +24,7 @@ import {
   RotateCcw,
   Eye,
   GraduationCap,
+  Repeat,
   ExternalLink,
   Copy,
   Calendar,
@@ -51,6 +52,7 @@ interface User {
   department_code: string | null;
   secondary_department_name?: string | null;
   secondary_department_unlocked?: boolean;
+  most_repeated_unlocked?: boolean;
   is_pro: boolean;
   is_full_access: boolean;
   is_banned: boolean;
@@ -82,6 +84,26 @@ function DualBadge({ user }: { user: User }) {
   ) : (
     <Badge variant="outline" className="border-violet-500/50 text-violet-700 dark:text-violet-300 text-[10px]">
       DUAL LOCKED
+    </Badge>
+  );
+}
+
+// Most Repeated add-on: "active" = every topic open (PRO + add-on, or unlimited access);
+// "paused" = add-on bought/given but PRO ended (it only counts while PRO).
+function repeatedStatus(user: User): "active" | "paused" | null {
+  if (user.is_full_access) return "active";
+  if (!user.most_repeated_unlocked) return null;
+  return user.is_pro ? "active" : "paused";
+}
+
+function RepeatedBadge({ user }: { user: User }) {
+  const status = repeatedStatus(user);
+  if (!status || (status === "active" && user.is_full_access && !user.most_repeated_unlocked)) return null;
+  return status === "active" ? (
+    <Badge className="bg-rose-600 hover:bg-rose-700 text-white border-none font-semibold text-[10px]">🔁 REPEATED</Badge>
+  ) : (
+    <Badge variant="outline" className="border-rose-500/50 text-rose-700 dark:text-rose-300 text-[10px]">
+      🔁 PAUSED
     </Badge>
   );
 }
@@ -483,6 +505,46 @@ export default function UsersPage() {
       }
     );
 
+  const handleGrantRepeated = (user: User) =>
+    askConfirm(
+      {
+        title: "Open Most Repeated",
+        description: `Open every Most Repeated topic for ${userLabel(user)} without a payment? It works while they are PRO. They are notified via Telegram.`,
+        confirmLabel: "Open Most Repeated",
+        destructive: false,
+      },
+      async () => {
+        try {
+          await api.post(`/admin/users/${user.id}/grant-most-repeated`);
+          toast.success(`🔁 Most Repeated opened for ${user.first_name || user.telegram_username || "User"} — notified via Telegram`);
+          fetchUsers();
+          if (selectedUser?.id === user.id) handleOpenDetails({ ...user, most_repeated_unlocked: true });
+        } catch (err) {
+          toast.error(apiErrorDetail(err) || "Failed to open Most Repeated");
+        }
+      }
+    );
+
+  const handleRevokeRepeated = (user: User) =>
+    askConfirm(
+      {
+        title: "Remove Most Repeated",
+        description: `Close the Most Repeated add-on for ${userLabel(user)}? They go back to the normal topic limit of their plan and are notified via Telegram.`,
+        confirmLabel: "Remove Most Repeated",
+        destructive: true,
+      },
+      async () => {
+        try {
+          await api.post(`/admin/users/${user.id}/revoke-most-repeated`);
+          toast.success(`Most Repeated closed for ${user.first_name || user.telegram_username || "User"} — notified via Telegram`);
+          fetchUsers();
+          if (selectedUser?.id === user.id) handleOpenDetails({ ...user, most_repeated_unlocked: false });
+        } catch (err) {
+          toast.error(apiErrorDetail(err) || "Failed to remove Most Repeated");
+        }
+      }
+    );
+
   const handleResetAccess = (user: User) =>
     askConfirm(
       {
@@ -753,6 +815,7 @@ export default function UsersPage() {
                           {user.is_pro ? "PRO" : "STANDARD"}
                         </Badge>
                         <DualBadge user={user} />
+                        <RepeatedBadge user={user} />
                         {user.is_full_access && (
                           <Badge className="bg-green-600 text-white border-none text-[10px]">
                             UNLIMITED
@@ -939,6 +1002,7 @@ export default function UsersPage() {
                       <Badge className="bg-amber-500 text-white font-bold text-[10px]">PRO</Badge>
                     )}
                     {userDetail && <DualBadge user={userDetail} />}
+                    {userDetail && <RepeatedBadge user={userDetail} />}
                     {selectedUser?.is_full_access && (
                       <Badge className="bg-green-600 text-white font-bold text-[10px]">UNLIMITED</Badge>
                     )}
@@ -1079,6 +1143,16 @@ export default function UsersPage() {
                           </Badge>
                         ) : (
                           <Badge variant="outline">None</Badge>
+                        )}
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span className="text-muted-foreground">Most Repeated:</span>
+                        {repeatedStatus(userDetail) === "active" ? (
+                          <Badge className="bg-rose-600">All topics open</Badge>
+                        ) : repeatedStatus(userDetail) === "paused" ? (
+                          <Badge variant="outline" className="border-rose-500/50">Paused · PRO ended</Badge>
+                        ) : (
+                          <Badge variant="outline">Plan limit</Badge>
                         )}
                       </div>
                       <div className="flex justify-between items-center">
@@ -1336,6 +1410,28 @@ export default function UsersPage() {
                       onClick={() => setDualDialog({ open: true, user: selectedUser, departmentId: "" })}
                     >
                       <GraduationCap className="h-3.5 w-3.5 mr-1 text-violet-500" /> Make Dual
+                    </Button>
+                  )}
+
+                  {(userDetail ?? selectedUser).most_repeated_unlocked ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="text-xs"
+                      onClick={() => handleRevokeRepeated(userDetail ?? selectedUser)}
+                    >
+                      <Repeat className="h-3.5 w-3.5 mr-1 text-rose-500" /> Remove Most Repeated
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="text-xs"
+                      disabled={!selectedUser.is_pro && !selectedUser.is_full_access}
+                      title={selectedUser.is_pro || selectedUser.is_full_access ? undefined : "Make the user PRO first"}
+                      onClick={() => handleGrantRepeated(userDetail ?? selectedUser)}
+                    >
+                      <Repeat className="h-3.5 w-3.5 mr-1 text-rose-500" /> Open Most Repeated
                     </Button>
                   )}
 
