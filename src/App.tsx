@@ -14,6 +14,7 @@ import PaymentsPage from "@/pages/PaymentsPage";
 import AnnouncementsPage from "@/pages/AnnouncementsPage";
 import SettingsPage from "@/pages/SettingsPage";
 import PromoReferralsPage from "@/pages/PromoReferralsPage";
+import MostRepeatedPage from "@/pages/MostRepeatedPage";
 import SystemHealthPage from "@/pages/SystemHealthPage";
 import NotFound from "@/pages/NotFound";
 import { g12Routes } from "@/g12/routes";
@@ -32,6 +33,7 @@ const App = () => (
             <Route path="/analytics" element={<ProtectedRoute permission="view_stats"><AnalyticsPage /></ProtectedRoute>} />
             <Route path="/users" element={<ProtectedRoute permission="view_users"><UsersPage /></ProtectedRoute>} />
             <Route path="/exams" element={<ProtectedRoute permission="manage_content"><ExamsPage /></ProtectedRoute>} />
+            <Route path="/most-repeated" element={<ProtectedRoute permission="manage_content"><MostRepeatedPage /></ProtectedRoute>} />
             <Route path="/admins" element={<ProtectedRoute superAdminOnly><AdminsPage /></ProtectedRoute>} />
             <Route path="/settings" element={<ProtectedRoute superAdminOnly><SettingsPage /></ProtectedRoute>} />
             <Route path="/promo-referrals" element={<ProtectedRoute superAdminOnly><PromoReferralsPage /></ProtectedRoute>} />

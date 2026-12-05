@@ -46,7 +46,7 @@ interface PaymentRequest {
   screenshot_url: string;
   status: "pending" | "approved" | "rejected" | "cancelled";
   rejection_reason: string | null;
-  kind: "pro" | "dual_department";
+  kind: PaymentKind;
   target_department_name: string | null;
   amount_birr: number | null;
   // Times the user tried to upload another receipt while this one was pending
@@ -54,12 +54,14 @@ interface PaymentRequest {
   created_at: string;
 }
 
+type PaymentKind = "pro" | "dual_department" | "most_repeated";
+
 // One entry of GET /admin/payments/users/{user_id}/events
 interface PaymentEvent {
   id: string;
   request_id: string | null;
   action: string;
-  kind: "pro" | "dual_department";
+  kind: PaymentKind;
   actor: string;
   detail: string | null;
   created_at: string;
@@ -115,8 +117,11 @@ const REJECT_REASON_PRESETS = [
 ];
 
 const isDual = (req: PaymentRequest) => req.kind === "dual_department";
+// Most Repeated add-on: opens every repeated topic for a PRO student
+const isAddon = (req: PaymentRequest) => req.kind === "most_repeated";
 
 function paymentLabel(req: PaymentRequest): string {
+  if (isAddon(req)) return "Most Repeated";
   if (!isDual(req)) return "PRO Upgrade";
   return req.target_department_name ? `Dual Degree · ${req.target_department_name}` : "Dual Degree";
 }
@@ -126,12 +131,14 @@ function PaymentKindBadge({ request }: { request: PaymentRequest }) {
     <Badge
       variant="outline"
       className={
-        isDual(request)
+        isAddon(request)
+          ? "border-rose-500/50 bg-rose-500/10 text-rose-700 dark:text-rose-300"
+          : isDual(request)
           ? "border-violet-500/50 bg-violet-500/10 text-violet-700 dark:text-violet-300"
           : "border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300"
       }
     >
-      {isDual(request) ? "🎓 " : "⭐ "}
+      {isAddon(request) ? "🔁 " : isDual(request) ? "🎓 " : "⭐ "}
       {paymentLabel(request)}
       {request.amount_birr ? ` · ${request.amount_birr} Birr` : ""}
     </Badge>
@@ -325,6 +332,8 @@ export default function PaymentsPage() {
       toast.success(
         action === "reject"
           ? "Payment request rejected."
+          : isAddon(request)
+          ? "Most Repeated payment approved! Every topic is now open for this student."
           : isDual(request)
           ? "Dual Degree payment approved! Second department unlocked."
           : "Payment request approved! User upgraded to PRO."
@@ -752,7 +761,11 @@ export default function PaymentsPage() {
                   )}
                   <h4 className="text-xs font-semibold uppercase text-muted-foreground">Payment</h4>
                   <div className="rounded-lg border divide-y text-xs">
-                    <DetailRow label="Type">{isDual(selectedRequest) ? "Dual Degree (second department)" : "PRO upgrade"}</DetailRow>
+                    <DetailRow label="Type">
+                      {isAddon(selectedRequest)
+                        ? "Most Repeated add-on (every topic)"
+                        : isDual(selectedRequest) ? "Dual Degree (second department)" : "PRO upgrade"}
+                    </DetailRow>
                     <DetailRow label="Expected amount">
                       {selectedRequest.amount_birr ? `${selectedRequest.amount_birr} Birr` : "—"}
                     </DetailRow>
@@ -760,9 +773,10 @@ export default function PaymentsPage() {
                       <DetailRow label="Department to unlock">{selectedRequest.target_department_name || "—"}</DetailRow>
                     )}
                   </div>
-                  {isDual(selectedRequest) && sender && typeof sender === "object" && !sender.is_pro && !sender.is_full_access && (
+                  {(isDual(selectedRequest) || isAddon(selectedRequest)) && sender && typeof sender === "object" && !sender.is_pro && !sender.is_full_access && (
                     <p className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
-                      This user is not PRO yet. A Dual Degree payment cannot be approved until their PRO payment is approved.
+                      This user is not PRO yet. {isAddon(selectedRequest) ? "A Most Repeated" : "A Dual Degree"} payment
+                      cannot be approved until their PRO payment is approved.
                     </p>
                   )}
                   <h4 className="text-xs font-semibold uppercase text-muted-foreground">Sender</h4>
@@ -857,7 +871,7 @@ export default function PaymentsPage() {
                             <div className="flex items-center justify-between gap-2">
                               <span className={`font-medium ${meta.className}`}>
                                 {meta.label}
-                                {ev.kind === "dual_department" ? " (Dual)" : ""}
+                                {ev.kind === "dual_department" ? " (Dual)" : ev.kind === "most_repeated" ? " (Most Repeated)" : ""}
                                 {ev.request_id === selectedRequest.id ? " · this receipt" : ""}
                               </span>
                               <span className="text-muted-foreground shrink-0">{new Date(ev.created_at).toLocaleString()}</span>
@@ -916,6 +930,9 @@ export default function PaymentsPage() {
                 const amount = req?.amount_birr ? ` (${req.amount_birr} Birr)` : "";
                 if (confirmDecision?.action !== "approve") {
                   return `Reject the ${req ? paymentLabel(req) : ""} payment${amount} from ${who}? They will be notified via Telegram that the receipt could not be verified.`;
+                }
+                if (req && isAddon(req)) {
+                  return `Approve the Most Repeated payment${amount} from ${who}? Every repeated topic opens for them while they are PRO. This does NOT make them PRO.`;
                 }
                 return req && isDual(req)
                   ? `Approve the Dual Degree payment${amount} from ${who}? Their second department${req.target_department_name ? ` (${req.target_department_name})` : ""} will be unlocked. This does NOT make them PRO.`

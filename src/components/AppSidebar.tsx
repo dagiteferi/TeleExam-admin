@@ -11,6 +11,7 @@ import {
   Link2,
   GraduationCap,
   Activity,
+  Repeat,
 } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { useLocation } from "react-router-dom";
@@ -44,6 +45,7 @@ const navItems: NavItem[] = [
   { title: "Analytics", url: "/analytics", icon: BarChart3, permission: "view_stats" },
   { title: "Users", url: "/users", icon: Users, permission: "view_users" },
   { title: "Exams", url: "/exams", icon: BookOpen, permission: "manage_content" },
+  { title: "Most Repeated", url: "/most-repeated", icon: Repeat, permission: "manage_content" },
   { title: "Admins", url: "/admins", icon: ShieldCheck, superAdminOnly: true },
   { title: "Promo Links", url: "/promo-referrals", icon: Link2, superAdminOnly: true },
   { title: "System Health", url: "/system", icon: Activity, superAdminOnly: true },
