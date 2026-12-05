@@ -33,6 +33,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 
 interface Rules {
   enabled: boolean;
+  free_courses: number;
+  pro_courses: number;
   free_per_course: number;
   pro_per_course: number;
   addon_price_birr: number;
@@ -174,6 +176,12 @@ function RulesCard({ canEdit }: { canEdit: boolean }) {
   const problems = useMemo(() => {
     if (!rules) return [];
     const out: string[] = [];
+    if (!Number.isInteger(rules.free_courses) || rules.free_courses < 0 || rules.free_courses > 100)
+      out.push("Free courses must be a whole number between 0 and 100.");
+    if (!Number.isInteger(rules.pro_courses) || rules.pro_courses < 0 || rules.pro_courses > 500)
+      out.push("PRO courses must be a whole number between 0 and 500.");
+    if (rules.pro_courses < rules.free_courses)
+      out.push("PRO should open at least as many courses as free students.");
     if (!Number.isInteger(rules.free_per_course) || rules.free_per_course < 0 || rules.free_per_course > 50)
       out.push("Free topics per course must be a whole number between 0 and 50.");
     if (!Number.isInteger(rules.pro_per_course) || rules.pro_per_course < 0 || rules.pro_per_course > 200)
@@ -189,9 +197,9 @@ function RulesCard({ canEdit }: { canEdit: boolean }) {
     if (!rules || problems.length) return;
     setSaving(true);
     try {
-      const { enabled, free_per_course, pro_per_course, addon_price_birr } = rules;
+      const { enabled, free_courses, pro_courses, free_per_course, pro_per_course, addon_price_birr } = rules;
       setRules((await api.put("/admin/most-repeated/rules",
-        { enabled, free_per_course, pro_per_course, addon_price_birr })).data);
+        { enabled, free_courses, pro_courses, free_per_course, pro_per_course, addon_price_birr })).data);
       toast.success("Most Repeated rules saved. The bot uses them within a minute.");
     } catch (err) {
       toast.error(errorMessage(err, "Failed to save the rules"));
@@ -207,7 +215,10 @@ function RulesCard({ canEdit }: { canEdit: boolean }) {
     <Card>
       <CardHeader>
         <CardTitle className="text-base">Rules</CardTitle>
-        <CardDescription>How many topics each student can open in every course, and the add-on price.</CardDescription>
+        <CardDescription>
+          How many courses and topics each plan can open, and the add-on price. The open courses are the ones with the
+          most repeated topics in the student's department.
+        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {!rules ? (
@@ -221,6 +232,18 @@ function RulesCard({ canEdit }: { canEdit: boolean }) {
               </div>
               <Switch id="mr-enabled" checked={rules.enabled} disabled={!canEdit}
                       onCheckedChange={(enabled) => setRules({ ...rules, enabled })} />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="mr-free-courses">Free: courses</Label>
+                <Input id="mr-free-courses" type="number" min={0} max={100} step={1} disabled={!canEdit}
+                       value={rules.free_courses} onChange={number("free_courses")} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="mr-pro-courses">PRO: courses</Label>
+                <Input id="mr-pro-courses" type="number" min={0} max={500} step={1} disabled={!canEdit}
+                       value={rules.pro_courses} onChange={number("pro_courses")} />
+              </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="space-y-1">
@@ -240,7 +263,8 @@ function RulesCard({ canEdit }: { canEdit: boolean }) {
               </div>
             </div>
             <p className="text-xs text-muted-foreground">
-              PRO + the add-on (only PRO students can buy it) opens every topic. Admin full access opens everything.
+              PRO + the add-on (only PRO students can buy it) opens every course and topic. Admin full access opens
+              everything. Locked courses still show in the bot with 🔒, so students see what they can unlock.
             </p>
             {problems.map((p) => <p key={p} className="text-xs text-destructive">{p}</p>)}
             {canEdit ? (
