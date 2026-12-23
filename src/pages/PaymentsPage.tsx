@@ -54,7 +54,8 @@ interface PaymentRequest {
   created_at: string;
 }
 
-type PaymentKind = "pro" | "dual_department" | "most_repeated";
+// promo_offer: a promo link's offer, PRO + Most Repeated together for the link's price
+type PaymentKind = "pro" | "dual_department" | "most_repeated" | "promo_offer";
 
 // One entry of GET /admin/payments/users/{user_id}/events
 interface PaymentEvent {
@@ -119,8 +120,10 @@ const REJECT_REASON_PRESETS = [
 const isDual = (req: PaymentRequest) => req.kind === "dual_department";
 // Most Repeated add-on: opens every repeated topic for a PRO student
 const isAddon = (req: PaymentRequest) => req.kind === "most_repeated";
+const isPromoOffer = (req: PaymentRequest) => req.kind === "promo_offer";
 
 function paymentLabel(req: PaymentRequest): string {
+  if (isPromoOffer(req)) return "Promo Offer · PRO + Most Repeated";
   if (isAddon(req)) return "Most Repeated";
   if (!isDual(req)) return "PRO Upgrade";
   return req.target_department_name ? `Dual Degree · ${req.target_department_name}` : "Dual Degree";
@@ -131,14 +134,16 @@ function PaymentKindBadge({ request }: { request: PaymentRequest }) {
     <Badge
       variant="outline"
       className={
-        isAddon(request)
+        isPromoOffer(request)
+          ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+          : isAddon(request)
           ? "border-rose-500/50 bg-rose-500/10 text-rose-700 dark:text-rose-300"
           : isDual(request)
           ? "border-violet-500/50 bg-violet-500/10 text-violet-700 dark:text-violet-300"
           : "border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300"
       }
     >
-      {isAddon(request) ? "🔁 " : isDual(request) ? "🎓 " : "⭐ "}
+      {isPromoOffer(request) ? "🎁 " : isAddon(request) ? "🔁 " : isDual(request) ? "🎓 " : "⭐ "}
       {paymentLabel(request)}
       {request.amount_birr ? ` · ${request.amount_birr} Birr` : ""}
     </Badge>
@@ -332,6 +337,8 @@ export default function PaymentsPage() {
       toast.success(
         action === "reject"
           ? "Payment request rejected."
+          : isPromoOffer(request)
+          ? "Promo offer approved! The student is now PRO with every Most Repeated topic open."
           : isAddon(request)
           ? "Most Repeated payment approved! Every topic is now open for this student."
           : isDual(request)
@@ -762,7 +769,9 @@ export default function PaymentsPage() {
                   <h4 className="text-xs font-semibold uppercase text-muted-foreground">Payment</h4>
                   <div className="rounded-lg border divide-y text-xs">
                     <DetailRow label="Type">
-                      {isAddon(selectedRequest)
+                      {isPromoOffer(selectedRequest)
+                        ? "Promo offer: PRO + Most Repeated (link price)"
+                        : isAddon(selectedRequest)
                         ? "Most Repeated add-on (every topic)"
                         : isDual(selectedRequest) ? "Dual Degree (second department)" : "PRO upgrade"}
                     </DetailRow>
@@ -871,7 +880,7 @@ export default function PaymentsPage() {
                             <div className="flex items-center justify-between gap-2">
                               <span className={`font-medium ${meta.className}`}>
                                 {meta.label}
-                                {ev.kind === "dual_department" ? " (Dual)" : ev.kind === "most_repeated" ? " (Most Repeated)" : ""}
+                                {ev.kind === "dual_department" ? " (Dual)" : ev.kind === "most_repeated" ? " (Most Repeated)" : ev.kind === "promo_offer" ? " (Promo Offer)" : ""}
                                 {ev.request_id === selectedRequest.id ? " · this receipt" : ""}
                               </span>
                               <span className="text-muted-foreground shrink-0">{new Date(ev.created_at).toLocaleString()}</span>
@@ -930,6 +939,9 @@ export default function PaymentsPage() {
                 const amount = req?.amount_birr ? ` (${req.amount_birr} Birr)` : "";
                 if (confirmDecision?.action !== "approve") {
                   return `Reject the ${req ? paymentLabel(req) : ""} payment${amount} from ${who}? They will be notified via Telegram that the receipt could not be verified.`;
+                }
+                if (req && isPromoOffer(req)) {
+                  return `Approve the promo offer payment${amount} from ${who}? They become PRO and every Most Repeated topic opens for them, and they are notified via Telegram.`;
                 }
                 if (req && isAddon(req)) {
                   return `Approve the Most Repeated payment${amount} from ${who}? Every repeated topic opens for them while they are PRO. This does NOT make them PRO.`;

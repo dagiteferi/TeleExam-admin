@@ -31,8 +31,12 @@ interface PromoReferral {
   code: string;
   bot_link: string;
   welcome_message: string;
+  // New students from this link get PRO + Most Repeated for this price; null = no offer
+  offer_price_birr: number | null;
   is_active: boolean;
   click_count: number;
+  joined_count: number;
+  paid_count: number;
   created_at: string | null;
   updated_at: string | null;
 }
@@ -43,6 +47,44 @@ interface UserResult {
   first_name: string | null;
   last_name: string | null;
   telegram_username: string | null;
+}
+
+const DEFAULT_OFFER_PRICE = 500;
+
+// "" means no offer; otherwise a whole number of Birr above 0
+function parsePrice(text: string): number | null | undefined {
+  if (text.trim() === "") return null;
+  const value = Number(text);
+  return Number.isInteger(value) && value > 0 ? value : undefined;
+}
+
+function OfferPreview({ price }: { price: number | null | undefined }) {
+  if (!price) return null;
+  return (
+    <>
+      <br /><br />
+      💎 <strong>Your offer: PRO + Most Repeated for only {price} Birr</strong><br />
+      • Unlimited AI Tutor, all past exams and study plans<br />
+      • Every Most Repeated topic: the questions that come again and again<br />
+      <span className="inline-block mt-2 rounded-md border px-2 py-1 text-xs font-medium">🎁 Get the offer — {price} Birr</span>
+    </>
+  );
+}
+
+function OfferPriceField({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
+  const invalid = parsePrice(value) === undefined;
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={id}>Offer price (Birr)</Label>
+      <p className="text-xs text-muted-foreground">
+        New students who join through this link get <strong>PRO + Most Repeated</strong> together for this price.
+        Leave it empty for a welcome message only, with no offer.
+      </p>
+      <Input id={id} inputMode="numeric" value={value} onChange={(e) => onChange(e.target.value)}
+        placeholder="No offer" className={invalid ? "border-destructive" : ""} />
+      {invalid && <p className="text-xs text-destructive">Enter a whole number of Birr above 0, or leave it empty.</p>}
+    </div>
+  );
 }
 
 const DEFAULT_MESSAGE =
@@ -62,10 +104,12 @@ export default function PromoReferralsPage() {
   const [selectedUser, setSelectedUser] = useState<UserResult | null>(null);
   const [searchLoading, setSearchLoading] = useState(false);
   const [welcomeMessage, setWelcomeMessage] = useState(DEFAULT_MESSAGE);
+  const [offerPrice, setOfferPrice] = useState(String(DEFAULT_OFFER_PRICE));
   const [creating, setCreating] = useState(false);
 
   // Edit form state
   const [editMessage, setEditMessage] = useState("");
+  const [editPrice, setEditPrice] = useState("");
   const [editSaving, setEditSaving] = useState(false);
 
   const token = getToken();
@@ -114,17 +158,21 @@ export default function PromoReferralsPage() {
 
   const handleCreate = async () => {
     if (!selectedUser) { toast.error("Please select a user"); return; }
+    const price = parsePrice(offerPrice);
+    if (price === undefined) { toast.error("Enter a valid offer price or leave it empty"); return; }
     setCreating(true);
     try {
       await axios.post(`${API_BASE}/admin/promo-referrals`, {
         user_id: selectedUser.id,
         welcome_message: welcomeMessage,
+        offer_price_birr: price,
       }, authHeaders);
       toast.success("Promo link created!");
       setShowCreate(false);
       setSelectedUser(null);
       setUserSearch("");
       setWelcomeMessage(DEFAULT_MESSAGE);
+      setOfferPrice(String(DEFAULT_OFFER_PRICE));
       fetchPromos();
     } catch (err: any) {
       toast.error(err?.response?.data?.detail || "Failed to create promo link");
@@ -135,12 +183,15 @@ export default function PromoReferralsPage() {
 
   const handleUpdate = async () => {
     if (!editingPromo) return;
+    const price = parsePrice(editPrice);
+    if (price === undefined) { toast.error("Enter a valid offer price or leave it empty"); return; }
     setEditSaving(true);
     try {
       await axios.put(`${API_BASE}/admin/promo-referrals/${editingPromo.id}`, {
         welcome_message: editMessage,
+        offer_price_birr: price,
       }, authHeaders);
-      toast.success("Welcome message updated!");
+      toast.success("Promo link updated!");
       setEditingPromo(null);
       fetchPromos();
     } catch (err: any) {
@@ -193,7 +244,8 @@ export default function PromoReferralsPage() {
             <Link2 className="h-6 w-6" /> Promo Referral Links
           </h1>
           <p className="text-muted-foreground text-sm mt-1">
-            Create special referral links for influencers. Users who join via these links see a personalized welcome message.
+            Create special referral links for influencers. New students who join via a link see a personalized welcome
+            and can buy PRO + Most Repeated together for the link's offer price.
           </p>
         </div>
         <div className="flex gap-2">
@@ -213,7 +265,8 @@ export default function PromoReferralsPage() {
           <p>1. Select a user (influencer, YouTuber, group admin) and customize the welcome message</p>
           <p>2. Share the generated link with them — they share it in their group/channel</p>
           <p>3. The student who opens the link sees: <span className="text-foreground font-medium">"Welcome [their full name], you are coming from @referrer's referral! [your message]"</span></p>
-          <p>4. The referral also counts towards the referrer's invite count (unlocking years/courses)</p>
+          <p>4. If the link has an offer price, a <span className="text-foreground font-medium">new</span> student sees a "Get the offer" button: paying that price (e.g. 500 Birr) and having the receipt approved in Payments gives them PRO and every Most Repeated topic together. Students who already used the bot keep the normal prices.</p>
+          <p>5. The referral also counts towards the referrer's invite count (unlocking years/courses)</p>
         </CardContent>
       </Card>
 
@@ -254,6 +307,15 @@ export default function PromoReferralsPage() {
                       <Badge variant="outline" className="text-xs gap-1">
                         <Users className="h-3 w-3" /> {promo.click_count} click{promo.click_count !== 1 ? "s" : ""}
                       </Badge>
+                      {promo.offer_price_birr ? (
+                        <Badge variant="outline" className="text-xs border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+                          🎁 PRO + Most Repeated · {promo.offer_price_birr} Birr
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-xs text-muted-foreground">No offer</Badge>
+                      )}
+                      <Badge variant="outline" className="text-xs">{promo.joined_count} joined</Badge>
+                      <Badge variant="outline" className="text-xs">{promo.paid_count} paid</Badge>
                     </div>
 
                     {/* Link */}
@@ -280,6 +342,7 @@ export default function PromoReferralsPage() {
                         🤝 You joined TeleExamAI through a special invitation from <strong>{promo.referrer_username ? `@${promo.referrer_username}` : promo.referrer_name}</strong><br />
                         🎁 <strong>A Special Offer Awaits You!</strong><br />
                         {promo.welcome_message}
+                        <OfferPreview price={promo.offer_price_birr} />
                       </p>
                     </div>
 
@@ -302,8 +365,12 @@ export default function PromoReferralsPage() {
                       )}
                     </Button>
                     <Button variant="ghost" size="icon" className="h-8 w-8"
-                      onClick={() => { setEditingPromo(promo); setEditMessage(promo.welcome_message); }}
-                      title="Edit message">
+                      onClick={() => {
+                        setEditingPromo(promo);
+                        setEditMessage(promo.welcome_message);
+                        setEditPrice(promo.offer_price_birr ? String(promo.offer_price_birr) : "");
+                      }}
+                      title="Edit message and offer">
                       <Pencil className="h-4 w-4" />
                     </Button>
                     <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive"
@@ -393,6 +460,8 @@ export default function PromoReferralsPage() {
               />
             </div>
 
+            <OfferPriceField id="offer_price" value={offerPrice} onChange={setOfferPrice} />
+
             {/* Preview */}
             {selectedUser && (
               <div className="rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 px-4 py-3">
@@ -403,6 +472,7 @@ export default function PromoReferralsPage() {
                   🤝 You joined TeleExamAI through a special invitation from <strong>{selectedUser.telegram_username ? `@${selectedUser.telegram_username}` : displayName(selectedUser)}</strong><br />
                   🎁 <strong>A Special Offer Awaits You!</strong><br />
                   {welcomeMessage}
+                  <OfferPreview price={parsePrice(offerPrice)} />
                 </p>
               </div>
             )}
@@ -420,7 +490,7 @@ export default function PromoReferralsPage() {
       <Dialog open={!!editingPromo} onOpenChange={(o) => !o && setEditingPromo(null)}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>Edit Welcome Message</DialogTitle>
+            <DialogTitle>Edit Promo Link</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="rounded-lg border bg-muted/30 p-3">
@@ -439,6 +509,7 @@ export default function PromoReferralsPage() {
                 className="resize-none"
               />
             </div>
+            <OfferPriceField id="edit_offer_price" value={editPrice} onChange={setEditPrice} />
             {/* Preview */}
             <div className="rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 px-4 py-3">
               <p className="text-xs text-blue-600 dark:text-blue-400 font-semibold mb-2">Preview:</p>
@@ -448,6 +519,7 @@ export default function PromoReferralsPage() {
                 🤝 You joined TeleExamAI through a special invitation from <strong>{editingPromo?.referrer_username ? `@${editingPromo.referrer_username}` : editingPromo?.referrer_name}</strong><br />
                 🎁 <strong>A Special Offer Awaits You!</strong><br />
                 {editMessage}
+                <OfferPreview price={parsePrice(editPrice)} />
               </p>
             </div>
           </div>
@@ -466,7 +538,9 @@ export default function PromoReferralsPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete Promo Link</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete this promo referral link. Users who already joined won't be affected, but the link will stop working.
+              This will permanently delete this promo referral link and the link will stop working. Students who joined
+              through it but have not paid yet lose its offer; students who already paid keep PRO and Most Repeated.
+              To pause the link and its offer but keep the history, deactivate it instead.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
